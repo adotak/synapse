@@ -10,6 +10,7 @@ Synapse is a small, real-time chat application. The first version focuses on one
 > - Let a visitor choose a display name and enter one shared chat room.
 > - Let people send and receive text messages instantly without refreshing the page.
 > - Show each message's sender, content, and time.
+> - Show who is online and when another participant is typing.
 > - Display a clear connection state and handle empty messages gracefully.
 > - Keep the layout responsive, accessible, and visually original.
 > - Keep the latest 100 messages in server memory; they do not need to survive a server restart.

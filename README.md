@@ -50,3 +50,11 @@ This project is intended to grow gradually. Add persistence, accounts, and more 
    ```
 
 3. Open `http://localhost:3000` in two browser tabs, choose a display name in each, and send a message to test live delivery.
+
+## Run server tests
+
+From the `server` directory, run:
+
+```powershell
+npm test
+```

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { after, before, describe, it } = require('node:test');
+const { afterEach, beforeEach, describe, it } = require('node:test');
 const { io: createClient } = require('socket.io-client');
 const { createChatServer } = require('../index');
 
@@ -19,19 +19,20 @@ function waitForEvent(socket, eventName, timeout = 3000) {
   });
 }
 
-describe('presence and typing', () => {
+describe('chat, presence, and typing', () => {
   let httpServer;
   let io;
   let url;
-  const clients = new Set();
+  let clients;
 
-  before(async () => {
+  beforeEach(async () => {
+    clients = new Set();
     ({ httpServer, io } = createChatServer());
     await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${httpServer.address().port}`;
   });
 
-  after(async () => {
+  afterEach(async () => {
     for (const client of clients) client.disconnect();
     await new Promise((resolve) => io.close(resolve));
   });
@@ -53,8 +54,73 @@ describe('presence and typing', () => {
   async function join(client, displayName) {
     const history = waitForEvent(client, 'chatHistory');
     client.emit('joinChat', { displayName });
-    await history;
+    return history;
   }
+
+  it('delivers valid messages to participants and includes them in later history', async () => {
+    const sender = await connect();
+    const receiver = await connect();
+    await join(sender, 'Sender');
+    await join(receiver, 'Receiver');
+
+    const senderMessage = waitForEvent(sender, 'chatMessage');
+    const receiverMessage = waitForEvent(receiver, 'chatMessage');
+    sender.emit('sendChatMessage', { content: 'Hello, chat!' });
+
+    const [sent, received] = await Promise.all([senderMessage, receiverMessage]);
+    assert.deepEqual(received, sent);
+    assert.equal(sent.displayName, 'Sender');
+    assert.equal(sent.content, 'Hello, chat!');
+    assert.ok(Number.isFinite(Date.parse(sent.createdAt)));
+
+    const lateJoiner = await connect();
+    assert.deepEqual(await join(lateJoiner, 'Late joiner'), [sent]);
+  });
+
+  it('rejects empty and overlong messages without broadcasting or storing them', async () => {
+    const sender = await connect();
+    const receiver = await connect();
+    await join(sender, 'Sender');
+    await join(receiver, 'Receiver');
+
+    const unexpectedMessages = [];
+    receiver.on('chatMessage', (message) => unexpectedMessages.push(message));
+    const invalidMessages = [
+      { content: '   ', error: 'Messages must be between 1 and 1000 characters.' },
+      { content: 'x'.repeat(1001), error: 'Messages must be between 1 and 1000 characters.' },
+    ];
+
+    for (const invalidMessage of invalidMessages) {
+      const error = waitForEvent(sender, 'chatError');
+      sender.emit('sendChatMessage', { content: invalidMessage.content });
+      assert.deepEqual(await error, { error: invalidMessage.error });
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(unexpectedMessages, []);
+
+    const lateJoiner = await connect();
+    assert.deepEqual(await join(lateJoiner, 'Late joiner'), []);
+  });
+
+  it('keeps only the latest 100 messages in chat history', async () => {
+    const sender = await connect();
+    await join(sender, 'Sender');
+
+    for (let index = 0; index <= 100; index += 1) {
+      const message = waitForEvent(sender, 'chatMessage');
+      sender.emit('sendChatMessage', { content: `Message ${index}` });
+      await message;
+    }
+
+    const lateJoiner = await connect();
+    const history = await join(lateJoiner, 'Late joiner');
+    assert.equal(history.length, 100);
+    assert.deepEqual(
+      history.map((message) => message.content),
+      Array.from({ length: 100 }, (_, index) => `Message ${index + 1}`),
+    );
+  });
 
   it('updates the online roster when users join, leave, and disconnect', async () => {
     const first = await connect();

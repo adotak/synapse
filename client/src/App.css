@@ -1828,10 +1828,12 @@ body {
 }
 
 .simple-chat-page {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: grid;
   place-items: center;
   padding: 24px;
+  overflow-y: auto;
   color: #e8edf2;
   background:
     radial-gradient(ellipse at 12% 8%, rgba(32, 113, 120, 0.26), transparent 34%),
@@ -1903,6 +1905,11 @@ body {
 .simple-chat-compose input:focus {
   border-color: #74d4c2;
   box-shadow: 0 0 0 3px rgba(116, 212, 194, 0.14);
+}
+
+.simple-chat-page :is(button, input):focus-visible {
+  outline: 3px solid #f3f7fa;
+  outline-offset: 3px;
 }
 
 .simple-chat-join-form button,
@@ -2023,6 +2030,7 @@ body {
 }
 
 .simple-chat-leave {
+  min-height: 44px;
   padding: 7px 10px;
   border: 1px solid rgba(220, 235, 242, 0.14);
   border-radius: 8px;
@@ -2175,6 +2183,7 @@ body {
   .simple-chat-room {
     width: 100%;
     height: 100vh;
+    height: 100dvh;
     min-height: 0;
     border: 0;
     border-radius: 0;
@@ -2183,6 +2192,9 @@ body {
   .simple-chat-header {
     align-items: flex-start;
     padding: 18px 16px;
+    padding-top: max(18px, env(safe-area-inset-top));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
   }
 
   .simple-chat-header-actions {
@@ -2194,14 +2206,20 @@ body {
   .simple-chat-presence {
     gap: 12px;
     padding: 12px 16px;
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
   }
 
   .simple-chat-messages {
     padding: 20px 16px;
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
   }
 
   .simple-chat-compose {
     padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-left: max(12px, env(safe-area-inset-left));
   }
 
   .simple-chat-compose button {

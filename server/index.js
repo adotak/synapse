@@ -8,6 +8,8 @@ const { Server } = require('socket.io');
 
 const chatRoom = 'shared-chat';
 const maxChatHistory = 100;
+const maxMessagesPerWindow = 5;
+const messageWindowMs = 10_000;
 
 function createChatServer() {
   const app = express();
@@ -101,6 +103,21 @@ function createChatServer() {
         socket.emit('chatError', { error: 'Messages must be between 1 and 1000 characters.' });
         return;
       }
+
+      const now = Date.now();
+      const messageTimestamps = (socket.data.messageTimestamps || [])
+        .filter((timestamp) => timestamp > now - messageWindowMs);
+
+      if (messageTimestamps.length >= maxMessagesPerWindow) {
+        socket.data.messageTimestamps = messageTimestamps;
+        socket.emit('chatError', {
+          error: 'You are sending messages too quickly. Please wait before trying again.',
+        });
+        return;
+      }
+
+      messageTimestamps.push(now);
+      socket.data.messageTimestamps = messageTimestamps;
 
       const message = {
         id: randomUUID(),

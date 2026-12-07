@@ -9,7 +9,7 @@
 // 5. Managing Socket.io room join/leave lifecycle
 
 import React, { useState, useEffect, useRef } from 'react';
-import { api, useAuth } from '../context/AuthContext';
+import { api } from '../context/AuthContext';
 import MessageInput from './MessageInput';
 
 // ---- Helper: Format timestamps ----
@@ -53,9 +53,9 @@ function getAvatarColor(username) {
 }
 
 export default function ChatArea({ activeServer, activeChannel, socket }) {
-  const { user } = useAuth();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const activeChannelId = activeChannel?._id;
 
   // Ref to the bottom of the messages list — used for auto-scrolling
   const messagesEndRef = useRef(null);
@@ -69,9 +69,9 @@ export default function ChatArea({ activeServer, activeChannel, socket }) {
 
   // ---- Fetch messages + manage Socket.io rooms ----
   useEffect(() => {
-    if (!activeChannel || !socket) return;
+    if (!activeChannelId || !socket) return;
 
-    const channelId = activeChannel._id;
+    const channelId = activeChannelId;
     currentChannelRef.current = channelId;
 
     // 1. Leave previous channel room (if any)
@@ -118,7 +118,7 @@ export default function ChatArea({ activeServer, activeChannel, socket }) {
       socket.off('newMessage', handleNewMessage);
       socket.emit('leaveChannel', { channelId });
     };
-  }, [activeChannel?._id, socket]);
+  }, [activeChannelId, socket]);
 
   // ---- Auto-scroll when new messages arrive ----
   useEffect(() => {

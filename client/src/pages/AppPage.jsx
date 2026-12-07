@@ -7,13 +7,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
-import { useAuth } from '../context/AuthContext';
 import ServerSidebar from '../components/ServerSidebar';
 import ChannelSidebar from '../components/ChannelSidebar';
 import ChatArea from '../components/ChatArea';
 
 export default function AppPage() {
-  const { user } = useAuth();
   const [activeServer, setActiveServer] = useState(null);
   const [activeChannel, setActiveChannel] = useState(null);
   const [socket, setSocket] = useState(null);

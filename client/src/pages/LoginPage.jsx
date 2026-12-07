@@ -45,7 +45,7 @@ export default function LoginPage() {
           <span>Synapse</span>
         </div>
         <h1>Welcome back!</h1>
-        <p className="subtitle">We're so excited to see you again!</p>
+        <p className="subtitle">We&apos;re so excited to see you again!</p>
 
         {error && <div className="auth-error">{error}</div>}
 

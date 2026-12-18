@@ -19,6 +19,44 @@ const chatRoom = 'shared-chat';
 const maxChatHistory = 100;
 const chatHistory = [];
 
+function getOnlineUsers() {
+  const socketIds = io.sockets.adapter.rooms.get(chatRoom) || new Set();
+  return Array.from(socketIds)
+    .map((socketId) => io.sockets.sockets.get(socketId))
+    .filter((socket) => socket?.data.displayName)
+    .map((socket) => ({
+      id: socket.id,
+      displayName: socket.data.displayName,
+    }));
+}
+
+function broadcastOnlineUsers() {
+  io.to(chatRoom).emit('onlineUsers', getOnlineUsers());
+}
+
+function setTypingStatus(socket, isTyping) {
+  if (!socket.rooms.has(chatRoom) || !socket.data.displayName) return;
+
+  if (socket.data.typingTimeout) {
+    clearTimeout(socket.data.typingTimeout);
+    delete socket.data.typingTimeout;
+  }
+
+  const wasTyping = socket.data.isTyping === true;
+  if (wasTyping !== isTyping) {
+    socket.data.isTyping = isTyping;
+    socket.to(chatRoom).emit('typingUpdate', {
+      id: socket.id,
+      displayName: socket.data.displayName,
+      isTyping,
+    });
+  }
+
+  if (isTyping) {
+    socket.data.typingTimeout = setTimeout(() => setTypingStatus(socket, false), 2000);
+  }
+}
+
 app.use(cors({
   origin: process.env.CLIENT_URL || 'http://localhost:3000',
 }));
@@ -42,9 +80,16 @@ io.on('connection', (socket) => {
     socket.data.displayName = displayName;
     socket.join(chatRoom);
     socket.emit('chatHistory', chatHistory);
+    broadcastOnlineUsers();
+  });
+
+  socket.on('typing', (payload = {}) => {
+    setTypingStatus(socket, payload?.isTyping === true);
   });
 
   socket.on('sendChatMessage', (payload = {}) => {
+    setTypingStatus(socket, false);
+
     if (!socket.rooms.has(chatRoom) || !socket.data.displayName) {
       socket.emit('chatError', { error: 'Join the chat before sending a message.' });
       return;
@@ -69,8 +114,19 @@ io.on('connection', (socket) => {
   });
 
   socket.on('leaveChat', () => {
+    setTypingStatus(socket, false);
     socket.leave(chatRoom);
     delete socket.data.displayName;
+    delete socket.data.isTyping;
+    broadcastOnlineUsers();
+  });
+
+  socket.on('disconnecting', () => {
+    setTypingStatus(socket, false);
+  });
+
+  socket.on('disconnect', () => {
+    broadcastOnlineUsers();
   });
 });
 

@@ -17,11 +17,14 @@ export default function ChatPage() {
   const [nameInput, setNameInput] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [messages, setMessages] = useState([]);
+  const [onlineUsers, setOnlineUsers] = useState([]);
+  const [typingUsers, setTypingUsers] = useState([]);
   const [draft, setDraft] = useState('');
   const [connectionState, setConnectionState] = useState('disconnected');
   const [error, setError] = useState('');
   const socketRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const typingTimerRef = useRef(null);
 
   useEffect(() => {
     if (!displayName) return undefined;
@@ -36,13 +39,33 @@ export default function ChatPage() {
       setError('');
       socket.emit('joinChat', { displayName });
     };
-    const handleDisconnect = () => setConnectionState('disconnected');
+    const handleDisconnect = () => {
+      setConnectionState('disconnected');
+      setOnlineUsers([]);
+      setTypingUsers([]);
+    };
     const handleConnectError = () => {
       setConnectionState('error');
       setError('Could not connect to chat. Check that the server is running.');
     };
     const handleHistory = (history) => {
       setMessages(Array.isArray(history) ? history : []);
+    };
+    const handleOnlineUsers = (users) => {
+      setOnlineUsers(Array.isArray(users) ? users : []);
+    };
+    const handleTypingUpdate = (update) => {
+      if (!update?.id || !update.displayName) return;
+
+      setTypingUsers((current) => {
+        if (update.isTyping) {
+          return current.some((user) => user.id === update.id)
+            ? current
+            : [...current, { id: update.id, displayName: update.displayName }];
+        }
+
+        return current.filter((user) => user.id !== update.id);
+      });
     };
     const handleNewMessage = (message) => {
       setMessages((current) => (
@@ -59,6 +82,8 @@ export default function ChatPage() {
     socket.on('disconnect', handleDisconnect);
     socket.on('connect_error', handleConnectError);
     socket.on('chatHistory', handleHistory);
+    socket.on('onlineUsers', handleOnlineUsers);
+    socket.on('typingUpdate', handleTypingUpdate);
     socket.on('chatMessage', handleNewMessage);
     socket.on('chatError', handleChatError);
     socket.connect();
@@ -68,8 +93,12 @@ export default function ChatPage() {
       socket.off('disconnect', handleDisconnect);
       socket.off('connect_error', handleConnectError);
       socket.off('chatHistory', handleHistory);
+      socket.off('onlineUsers', handleOnlineUsers);
+      socket.off('typingUpdate', handleTypingUpdate);
       socket.off('chatMessage', handleNewMessage);
       socket.off('chatError', handleChatError);
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = null;
       socket.emit('leaveChat');
       socket.disconnect();
       socketRef.current = null;
@@ -98,14 +127,48 @@ export default function ChatPage() {
     const socket = socketRef.current;
     if (!content || !socket?.connected) return;
 
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = null;
+    socket.emit('typing', { isTyping: false });
     socket.emit('sendChatMessage', { content });
     setDraft('');
     setError('');
   };
 
+  const handleDraftChange = (event) => {
+    const nextDraft = event.target.value;
+    setDraft(nextDraft);
+
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+
+    const isTyping = Boolean(nextDraft.trim());
+    socket.emit('typing', { isTyping });
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = null;
+
+    if (isTyping) {
+      typingTimerRef.current = setTimeout(() => {
+        if (socket.connected) socket.emit('typing', { isTyping: false });
+        typingTimerRef.current = null;
+      }, 1500);
+    }
+  };
+
+  const stopTyping = () => {
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = null;
+
+    const socket = socketRef.current;
+    if (socket?.connected) socket.emit('typing', { isTyping: false });
+  };
+
   const leaveChat = () => {
+    stopTyping();
     setDisplayName('');
     setMessages([]);
+    setOnlineUsers([]);
+    setTypingUsers([]);
     setDraft('');
     setConnectionState('disconnected');
     setError('');
@@ -164,6 +227,18 @@ export default function ChatPage() {
           </div>
         </header>
 
+        <section className="simple-chat-presence" aria-label="People in the room">
+          <strong>Online now <span>{onlineUsers.length}</span></strong>
+          <ul>
+            {onlineUsers.map((user) => (
+              <li key={user.id}>
+                <span className="simple-chat-presence-dot" />
+                {user.displayName}
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <div
           className="simple-chat-messages"
           role="log"
@@ -192,6 +267,13 @@ export default function ChatPage() {
               </article>
             ))
           )}
+          {typingUsers.length > 0 && (
+            <p className="simple-chat-typing" role="status">
+              {typingUsers.length === 1
+                ? `${typingUsers[0].displayName} is typing…`
+                : `${typingUsers.map((user) => user.displayName).join(', ')} are typing…`}
+            </p>
+          )}
           <div ref={messagesEndRef} />
         </div>
 
@@ -202,7 +284,8 @@ export default function ChatPage() {
             id="chat-message"
             type="text"
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={handleDraftChange}
+            onBlur={stopTyping}
             maxLength={1000}
             placeholder={connectionState === 'connected' ? 'Write a message…' : 'Waiting for connection…'}
             disabled={connectionState !== 'connected'}

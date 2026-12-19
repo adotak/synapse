@@ -23,25 +23,24 @@ export default function ChannelSidebar({ activeServer, activeChannel, onChannelS
   const [isServerSettingsOpen, setIsServerSettingsOpen] = useState(false);
   const [channelName, setChannelName] = useState('');
   const [error, setError] = useState('');
+  const activeServerId = activeServer?._id;
+  const [channelsServerId, setChannelsServerId] = useState(null);
 
   // Fetch channels whenever the active server changes
   useEffect(() => {
-    if (!activeServer) {
+    if (!activeServerId) {
       setChannels([]);
+      setChannelsServerId(null);
       return;
     }
 
     const fetchChannels = async () => {
       setLoading(true);
       try {
-        const response = await api.get(`/api/channels?server=${activeServer._id}`);
+        const response = await api.get(`/api/channels?server=${activeServerId}`);
         const fetchedChannels = response.data.data || [];
         setChannels(fetchedChannels);
-
-        // Auto-select the first channel if none is currently selected
-        if (fetchedChannels.length > 0 && !activeChannel) {
-          onChannelSelect(fetchedChannels[0]);
-        }
+        setChannelsServerId(activeServerId);
       } catch (err) {
         console.error('Error fetching channels:', err);
       } finally {
@@ -50,7 +49,13 @@ export default function ChannelSidebar({ activeServer, activeChannel, onChannelS
     };
 
     fetchChannels();
-  }, [activeServer?._id]);
+  }, [activeServerId]);
+
+  useEffect(() => {
+    if (channelsServerId === activeServerId && channels.length > 0 && !activeChannel) {
+      onChannelSelect(channels[0]);
+    }
+  }, [activeChannel, activeServerId, channels, channelsServerId, onChannelSelect]);
 
   useEffect(() => {
     if (!isModalOpen && !isSettingsOpen && !isServerSettingsOpen) {

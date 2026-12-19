@@ -18,25 +18,24 @@ export default function ServerSidebar({ activeServer, onServerSelect }) {
   const [serverIdToJoin, setServerIdToJoin] = useState('');
   const [error, setError] = useState('');
 
-  // Fetch servers from API
-  const fetchServers = async () => {
-    try {
-      const response = await api.get('/api/servers');
-      // API returns: { data: [...] }
-      setServers(response.data.data || []);
-      
-      // Auto-select the first server if none is currently selected
-      if (!activeServer && response.data.data?.length > 0) {
-        onServerSelect(response.data.data[0]);
-      }
-    } catch (err) {
-      console.error('Error fetching servers:', err);
-    }
-  };
-
   useEffect(() => {
+    const fetchServers = async () => {
+      try {
+        const response = await api.get('/api/servers');
+        setServers(response.data.data || []);
+      } catch (err) {
+        console.error('Error fetching servers:', err);
+      }
+    };
+
     fetchServers();
   }, []);
+
+  useEffect(() => {
+    if (!activeServer && servers.length > 0) {
+      onServerSelect(servers[0]);
+    }
+  }, [activeServer, onServerSelect, servers]);
 
   useEffect(() => {
     if (!isModalOpen && !isDiscoverOpen) {

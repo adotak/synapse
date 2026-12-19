@@ -103,11 +103,50 @@ describe('chat, presence, and typing', () => {
     assert.deepEqual(await join(lateJoiner, 'Late joiner'), []);
   });
 
-  it('keeps only the latest 100 messages in chat history', async () => {
+  it('limits each guest to five messages per rolling ten seconds', async () => {
     const sender = await connect();
+    const receiver = await connect();
     await join(sender, 'Sender');
+    await join(receiver, 'Receiver');
+
+    const receivedMessages = [];
+    receiver.on('chatMessage', (message) => receivedMessages.push(message));
+    for (let index = 1; index <= 5; index += 1) {
+      const sentMessage = waitForEvent(sender, 'chatMessage');
+      const receivedMessage = waitForEvent(receiver, 'chatMessage');
+      sender.emit('sendChatMessage', { content: `Message ${index}` });
+      const [sent, received] = await Promise.all([sentMessage, receivedMessage]);
+      assert.deepEqual(received, sent);
+      assert.equal(sent.content, `Message ${index}`);
+    }
+
+    const rateLimitError = waitForEvent(sender, 'chatError');
+    sender.emit('sendChatMessage', { content: 'Message 6' });
+    assert.deepEqual(await rateLimitError, {
+      error: 'You are sending messages too quickly. Please wait before trying again.',
+    });
+    assert.equal(receivedMessages.length, 5);
+
+    const receiverMessage = waitForEvent(receiver, 'chatMessage');
+    receiver.emit('sendChatMessage', { content: 'Receiver message' });
+    assert.equal((await receiverMessage).content, 'Receiver message');
+
+    await new Promise((resolve) => setTimeout(resolve, 10_100));
+    const allowedAgain = waitForEvent(sender, 'chatMessage');
+    sender.emit('sendChatMessage', { content: 'Window expired' });
+    assert.equal((await allowedAgain).content, 'Window expired');
+  });
+
+  it('keeps only the latest 100 messages in chat history', async () => {
+    const senders = await Promise.all(
+      Array.from({ length: 21 }, () => connect()),
+    );
+    await Promise.all(
+      senders.map((sender, index) => join(sender, `Sender ${index + 1}`)),
+    );
 
     for (let index = 0; index <= 100; index += 1) {
+      const sender = senders[Math.floor(index / 5)];
       const message = waitForEvent(sender, 'chatMessage');
       sender.emit('sendChatMessage', { content: `Message ${index}` });
       await message;

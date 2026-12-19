@@ -14,6 +14,7 @@ Synapse is a small, real-time chat application. The first version focuses on one
 > - Display a clear connection state and handle empty messages gracefully.
 > - Keep the layout responsive, accessible, and visually original.
 > - Keep the latest 100 messages in server memory; they do not need to survive a server restart.
+> - Limit each connected guest session to five messages per rolling 10 seconds.
 >
 > ### Keep the scope small
 > Do not add accounts, profiles, multiple rooms, private conversations, roles, reactions, file uploads, or other advanced features yet. Build and verify the single-room chat first.

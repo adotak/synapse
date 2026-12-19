@@ -58,20 +58,23 @@ The client builds to a static site in `client/dist`. The server is a separate No
 
 Set these environment variables when preparing a production build and server:
 
-- **Client build:** `VITE_SOCKET_URL` is the public origin of the chat server, for example `https://chat.example.com`. Vite embeds `VITE_*` values in the public client bundle; never put secrets in them.
+- **Client build:** `VITE_SOCKET_URL` is the public origin of the chat server, for example `https://chat.example.com`. For GitHub Pages, set it as a repository Actions variable named `VITE_SOCKET_URL`. Vite embeds `VITE_*` values in the public client bundle; never put secrets in them.
 - **Server:** `CLIENT_URL` is the exact public origin of the client, and `PORT` should use the port assigned by the hosting platform. For local development, the server defaults to `http://localhost:3000` and port `5000`.
 
-For a GitHub Pages project site served from `/synapse/`, set `VITE_BASE_PATH=/synapse/` for the client build. Other hosts and custom-domain Pages sites use the default `/` base path. GitHub Pages can serve the client, but live chat will remain unavailable until `VITE_SOCKET_URL` points to a running chat server.
+The GitHub Actions workflow deploys the client to GitHub Pages after CI passes on `main`; it can also be run manually from the Actions tab. Before the first deployment, set **Settings > Pages > Build and deployment > Source** to **GitHub Actions**. The project-site build uses `/synapse/` as its base path. Other hosts and custom-domain Pages sites use the default `/` base path.
+
+GitHub Pages only serves the static client. The chat UI can load without `VITE_SOCKET_URL`, but joining the room will show a configuration error until that variable points to a running chat server. The server's `CLIENT_URL` should be the Pages origin (for example, `https://adotak.github.io`), without the `/synapse/` path.
 
 Messages and rate-limit state are currently held in server memory. They are lost when the server restarts, and this single-process setup is not yet configured for horizontally scaled production.
 
 ## Validate changes
 
-The repository's GitHub Actions workflow runs the client tests and build, plus server integration tests, for pushes to `main` and pull requests targeting `main`. Run the same checks locally:
+The repository's GitHub Actions workflow runs client linting, tests, and build plus server integration tests for pushes to `main` and pull requests targeting `main`. Successful `main` pushes also deploy the client to GitHub Pages. Run the checks locally:
 
 ```powershell
 cd client
 npm ci
+npm run lint
 npm test
 npm run build
 

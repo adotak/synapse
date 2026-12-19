@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { io } from 'socket.io-client';
-import ChatPage from './ChatPage';
+import ChatPage, { resolveSocketUrl } from './ChatPage';
 
 vi.mock('socket.io-client', () => ({
   io: vi.fn(),
@@ -34,6 +34,13 @@ describe('ChatPage', () => {
     vi.clearAllMocks();
     socket = createSocket();
     vi.mocked(io).mockReturnValue(socket);
+  });
+
+  it('uses localhost only in development when no server URL is configured', () => {
+    expect(resolveSocketUrl('', true)).toBe('http://localhost:5000');
+    expect(resolveSocketUrl('', false)).toBe('');
+    expect(resolveSocketUrl('https://chat.example.com', false))
+      .toBe('https://chat.example.com');
   });
 
   async function joinChat(displayName = 'Avery') {

@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 
-const socketUrl = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+export function resolveSocketUrl(configuredUrl, isDevelopment) {
+  return configuredUrl || (isDevelopment ? 'http://localhost:5000' : '');
+}
+
+const socketUrl = resolveSocketUrl(import.meta.env.VITE_SOCKET_URL, import.meta.env.DEV);
 
 function formatTime(value) {
   const date = new Date(value);
@@ -28,6 +32,12 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (!displayName) return undefined;
+
+    if (!socketUrl) {
+      setConnectionState('error');
+      setError('Chat server URL is not configured for this deployment.');
+      return undefined;
+    }
 
     const socket = io(socketUrl, { autoConnect: false });
     socketRef.current = socket;

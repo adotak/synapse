@@ -52,6 +52,34 @@ This project is intended to grow gradually. Add persistence, accounts, and more 
 
 3. Open `http://localhost:3000` in two browser tabs, choose a display name in each, and send a message to test live delivery.
 
+## Production setup
+
+The client builds to a static site in `client/dist`. The server is a separate Node.js service that must support long-lived Socket.IO/WebSocket connections. GitHub Pages, Vercel, and Netlify can host the static client, but they do not replace the separately hosted chat server.
+
+Set these environment variables when preparing a production build and server:
+
+- **Client build:** `VITE_SOCKET_URL` is the public origin of the chat server, for example `https://chat.example.com`. Vite embeds `VITE_*` values in the public client bundle; never put secrets in them.
+- **Server:** `CLIENT_URL` is the exact public origin of the client, and `PORT` should use the port assigned by the hosting platform. For local development, the server defaults to `http://localhost:3000` and port `5000`.
+
+For a GitHub Pages project site served from `/synapse/`, set `VITE_BASE_PATH=/synapse/` for the client build. Other hosts and custom-domain Pages sites use the default `/` base path. GitHub Pages can serve the client, but live chat will remain unavailable until `VITE_SOCKET_URL` points to a running chat server.
+
+Messages and rate-limit state are currently held in server memory. They are lost when the server restarts, and this single-process setup is not yet configured for horizontally scaled production.
+
+## Validate changes
+
+The repository's GitHub Actions workflow runs the client tests and build, plus server integration tests, for pushes to `main` and pull requests targeting `main`. Run the same checks locally:
+
+```powershell
+cd client
+npm ci
+npm test
+npm run build
+
+cd ..\server
+npm ci
+npm test
+```
+
 ## Run server tests
 
 From the `server` directory, run:

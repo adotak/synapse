@@ -65,6 +65,19 @@ The GitHub Actions workflow deploys the client to GitHub Pages after CI passes o
 
 GitHub Pages only serves the static client. The chat UI can load without `VITE_SOCKET_URL`, but joining the room will show a configuration error until that variable points to a running chat server. The server's `CLIENT_URL` should be the Pages origin (for example, `https://adotak.github.io`), without the `/synapse/` path.
 
+### Deploy the chat server to Railway
+
+The server is ready to run as a Railway service without a repository-specific Railway config file:
+
+1. Create a Railway project and deploy this GitHub repository as a service.
+2. Set the service's **Root Directory** to `/server`. Railway will detect the Node.js package and use its `start` script (`npm start`).
+3. Set the service variable `CLIENT_URL` to `https://adotak.github.io`. This must be the site's origin only, without `/synapse/`.
+4. Set the health check path to `/api/health`, then generate a public domain for the service. The server listens on Railway's injected `PORT`; do not set a fixed port.
+5. Add the Railway public origin (for example, `https://your-service.up.railway.app`) as the GitHub repository Actions variable `VITE_SOCKET_URL`.
+6. Run the `CI` workflow manually on `main`, or push a change to `main`, to rebuild and publish the client with the backend URL.
+
+Do not put the public server URL in a secret: it is bundled into the client. Never put private credentials in `VITE_*` variables.
+
 Messages and rate-limit state are currently held in server memory. They are lost when the server restarts, and this single-process setup is not yet configured for horizontally scaled production.
 
 ## Validate changes

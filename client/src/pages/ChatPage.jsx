@@ -29,6 +29,7 @@ export default function ChatPage() {
   const socketRef = useRef(null);
   const messagesEndRef = useRef(null);
   const typingTimerRef = useRef(null);
+  const lastSentRef = useRef('');
 
   useEffect(() => {
     if (!displayName) return undefined;
@@ -86,6 +87,10 @@ export default function ChatPage() {
     };
     const handleChatError = (payload) => {
       setError(payload?.error || 'The message could not be sent.');
+      // Give a rejected message back, unless the person has already started another one.
+      const rejected = lastSentRef.current;
+      lastSentRef.current = '';
+      if (rejected) setDraft((current) => current || rejected);
     };
 
     socket.on('connect', handleConnect);
@@ -144,6 +149,7 @@ export default function ChatPage() {
     typingTimerRef.current = null;
     socket.emit('typing', { isTyping: false });
     socket.emit('sendChatMessage', { content });
+    lastSentRef.current = content;
     setDraft('');
     setError('');
   };

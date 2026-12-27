@@ -1,3 +1,5 @@
 node_modules/
 .env
 uploads/
+db_data/
+npm_install_log.txt

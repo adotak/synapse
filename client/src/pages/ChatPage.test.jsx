@@ -112,6 +112,21 @@ describe('ChatPage', () => {
     expect(composer).toHaveValue('');
   });
 
+  it('gives back a message the server rejected', async () => {
+    const user = await joinChat();
+    const composer = screen.getByRole('textbox', { name: 'Write a message' });
+
+    await user.type(composer, 'Too fast');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(composer).toHaveValue('');
+
+    act(() => {
+      socket.trigger('chatError', { error: 'You are sending messages too quickly.' });
+    });
+    expect(composer).toHaveValue('Too fast');
+    expect(screen.getByRole('alert')).toHaveTextContent('too quickly');
+  });
+
   it('shows connection errors and disables sending after disconnect', async () => {
     await joinChat();
 

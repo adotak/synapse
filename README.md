@@ -65,16 +65,18 @@ The GitHub Actions workflow deploys the client to GitHub Pages after CI passes o
 
 GitHub Pages only serves the static client. The chat UI can load without `VITE_SOCKET_URL`, but joining the room will show a configuration error until that variable points to a running chat server. The server's `CLIENT_URL` should be the Pages origin (for example, `https://adotak.github.io`), without the `/synapse/` path.
 
-### Deploy the chat server to Railway
+### Deploy the chat server to Render (free)
 
-The server is ready to run as a Railway service without a repository-specific Railway config file:
+`render.yaml` holds all the settings.
 
-1. Create a Railway project and deploy this GitHub repository as a service.
-2. Set the service's **Root Directory** to `/server`. Railway will detect the Node.js package and use its `start` script (`npm start`).
-3. Set the service variable `CLIENT_URL` to `https://adotak.github.io`. This must be the site's origin only, without `/synapse/`.
-4. Set the health check path to `/api/health`, then generate a public domain for the service. The server listens on Railway's injected `PORT`; do not set a fixed port.
-5. Add the Railway public origin (for example, `https://your-service.up.railway.app`) as the GitHub repository Actions variable `VITE_SOCKET_URL`.
-6. Run the `CI` workflow manually on `main`, or push a change to `main`, to rebuild and publish the client with the backend URL.
+1. In Render, choose **New > Blueprint** and pick this repository.
+2. Copy the service's address, for example `https://synapse-chat.onrender.com`.
+3. On GitHub, open **Settings > Secrets and variables > Actions > Variables** and add `VITE_SOCKET_URL` with that address.
+4. Run the `CI` workflow on `main` to publish the client with the new address.
+
+A free server sleeps after 15 quiet minutes and takes about a minute to wake. The page shows a message while that happens. Sleeping also clears the chat history.
+
+Any other Node.js host works too: use `/server` as the root folder, set `CLIENT_URL` to `https://adotak.github.io` (without `/synapse/`), and use `/api/health` as the health check.
 
 Do not put the public server URL in a secret: it is bundled into the client. Never put private credentials in `VITE_*` variables.
 

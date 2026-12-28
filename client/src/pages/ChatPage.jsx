@@ -7,6 +7,9 @@ export function resolveSocketUrl(configuredUrl, isDevelopment) {
 
 const socketUrl = resolveSocketUrl(import.meta.env.VITE_SOCKET_URL, import.meta.env.DEV);
 
+const wakeUpMs = 90_000;
+const wakingMessage = 'Waking up the chat server. This can take about a minute.';
+
 function formatTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -31,6 +34,11 @@ export default function ChatPage() {
   const typingTimerRef = useRef(null);
   const lastSentRef = useRef('');
 
+  // Free hosts put an idle server to sleep; start waking it while the visitor types a name.
+  useEffect(() => {
+    if (socketUrl) fetch(`${socketUrl}/api/health`).catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (!displayName) return undefined;
 
@@ -42,10 +50,16 @@ export default function ChatPage() {
 
     const socket = io(socketUrl, { autoConnect: false });
     socketRef.current = socket;
+    const startedAt = Date.now();
+    let hasConnected = false;
     setConnectionState('connecting');
     setError('');
+    const wakingTimer = setTimeout(() => {
+      if (!hasConnected) setError(wakingMessage);
+    }, 4000);
 
     const handleConnect = () => {
+      hasConnected = true;
       setConnectionState('connected');
       setError('');
       socket.emit('joinChat', { displayName });
@@ -56,6 +70,11 @@ export default function ChatPage() {
       setTypingUsers([]);
     };
     const handleConnectError = () => {
+      // Socket.IO keeps retrying, so a sleeping server is not an error yet.
+      if (!hasConnected && Date.now() - startedAt < wakeUpMs) {
+        setError(wakingMessage);
+        return;
+      }
       setConnectionState('error');
       setError('Could not connect to chat. Check that the server is running.');
     };
@@ -104,6 +123,7 @@ export default function ChatPage() {
     socket.connect();
 
     return () => {
+      clearTimeout(wakingTimer);
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
       socket.off('connect_error', handleConnectError);

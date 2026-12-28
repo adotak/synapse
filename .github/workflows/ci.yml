@@ -64,7 +64,7 @@ jobs:
         working-directory: client
         env:
           VITE_BASE_PATH: /synapse/
-          VITE_SOCKET_URL: ${{ vars.VITE_SOCKET_URL }}
+          VITE_SOCKET_URL: ${{ vars.VITE_SOCKET_URL || 'https://synapse-chat-five.vercel.app' }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: client/dist

@@ -70,8 +70,8 @@ GitHub Pages only serves the static client. The chat UI can load without `VITE_S
 `server/vercel.json` and `server/api/` hold the setup.
 
 1. In Vercel, import this repository and set the **Root Directory** to `server`.
-2. On GitHub, open **Settings > Secrets and variables > Actions > Variables** and add `VITE_SOCKET_URL` with the project's address, for example `https://synapse-chat.vercel.app`.
-3. Run the `CI` workflow on `main` to publish the client with the new address.
+2. Put the project's address in `.github/workflows/ci.yml`, or in a GitHub Actions variable named `VITE_SOCKET_URL`. The live server is `https://synapse-chat-five.vercel.app`.
+3. Push to `main` to publish the client with the new address.
 
 To host the page somewhere else, set `CLIENT_URL` in Vercel to its origin.
 

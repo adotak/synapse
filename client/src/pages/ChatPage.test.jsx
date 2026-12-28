@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { io } from 'socket.io-client';
-import ChatPage, { resolveSocketUrl } from './ChatPage';
+import ChatPage, { mergeMessages, resolveSocketUrl } from './ChatPage';
 
 vi.mock('socket.io-client', () => ({
   io: vi.fn(),
@@ -134,7 +134,7 @@ describe('ChatPage', () => {
       socket.trigger('disconnect');
     });
 
-    expect(screen.getByRole('status')).toHaveTextContent('Disconnected');
+    expect(screen.getByRole('status')).toHaveTextContent('Connecting');
     expect(screen.getByRole('textbox', { name: 'Write a message' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
 
@@ -146,5 +146,24 @@ describe('ChatPage', () => {
       'Could not connect to chat. Check that the server is running.',
     );
     expect(screen.getByRole('status')).toHaveTextContent('Connection issue');
+  });
+
+  it('keeps shown messages when a restarted server has forgotten them', () => {
+    const at = (id, second) => ({ id, createdAt: `2026-01-01T00:00:0${second}.000Z` });
+    expect(mergeMessages([at('a', 1), at('b', 2)], []).map((m) => m.id)).toEqual(['a', 'b']);
+    expect(mergeMessages([at('c', 3)], [at('a', 1), at('c', 3)]).map((m) => m.id)).toEqual(['a', 'c']);
+  });
+
+  it('lets go of the connection when quiet, and rejoins on the next tap', async () => {
+    await joinChat();
+    vi.useFakeTimers();
+    act(() => { document.dispatchEvent(new Event('pointerdown')); });
+    act(() => { vi.advanceTimersByTime(10 * 60_000); });
+    expect(socket.disconnect).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status')).toHaveTextContent('Paused');
+
+    act(() => { document.dispatchEvent(new Event('pointerdown')); });
+    expect(socket.connect).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });

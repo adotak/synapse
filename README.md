@@ -54,7 +54,7 @@ This project is intended to grow gradually. Add persistence, accounts, and more 
 
 ## Production setup
 
-The client builds to a static site in `client/dist`. The server is a separate Node.js service that must support long-lived Socket.IO/WebSocket connections. GitHub Pages, Vercel, and Netlify can host the static client, but they do not replace the separately hosted chat server.
+The client builds to a static site in `client/dist`. The server is a separate Node.js service that must support long-lived Socket.IO/WebSocket connections. GitHub Pages can host the static client, but not the chat server.
 
 Set these environment variables when preparing a production build and server:
 
@@ -65,18 +65,23 @@ The GitHub Actions workflow deploys the client to GitHub Pages after CI passes o
 
 GitHub Pages only serves the static client. The chat UI can load without `VITE_SOCKET_URL`, but joining the room will show a configuration error until that variable points to a running chat server. The server's `CLIENT_URL` should be the Pages origin (for example, `https://adotak.github.io`), without the `/synapse/` path.
 
-### Deploy the chat server to Render (free)
+### Deploy the chat server to Vercel (free)
 
-`render.yaml` holds all the settings.
+`server/vercel.json` and `server/api/` hold the setup.
 
-1. In Render, choose **New > Blueprint** and pick this repository.
-2. Copy the service's address, for example `https://synapse-chat.onrender.com`.
-3. On GitHub, open **Settings > Secrets and variables > Actions > Variables** and add `VITE_SOCKET_URL` with that address.
-4. Run the `CI` workflow on `main` to publish the client with the new address.
+1. In Vercel, import this repository and set the **Root Directory** to `server`.
+2. On GitHub, open **Settings > Secrets and variables > Actions > Variables** and add `VITE_SOCKET_URL` with the project's address, for example `https://synapse-chat.vercel.app`.
+3. Run the `CI` workflow on `main` to publish the client with the new address.
 
-A free server sleeps after 15 quiet minutes and takes about a minute to wake. The page shows a message while that happens. Sleeping also clears the chat history.
+To host the page somewhere else, set `CLIENT_URL` in Vercel to its origin.
 
-Any other Node.js host works too: use `/server` as the root folder, set `CLIENT_URL` to `https://adotak.github.io` (without `/synapse/`), and use `/api/health` as the health check.
+Good to know about the free plan:
+
+- Vercel closes each connection after 5 minutes. The page reconnects by itself and keeps the messages it already shows.
+- Messages live in one server's memory. In a busy moment Vercel can start a second server, and people on different servers won't see each other. Fixing that needs a shared store such as Redis.
+- Quiet pages (10 minutes) and hidden pages (2 minutes) disconnect to save the free allowance, and rejoin on the next tap.
+
+Any other Node.js host works too: use `/server` as the root folder, set `CLIENT_URL` to the page's origin (without `/synapse/`), and use `/api/health` as the health check.
 
 Do not put the public server URL in a secret: it is bundled into the client. Never put private credentials in `VITE_*` variables.
 

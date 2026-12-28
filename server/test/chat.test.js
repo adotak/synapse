@@ -37,10 +37,13 @@ describe('chat, presence, and typing', () => {
     await new Promise((resolve) => io.close(resolve));
   });
 
-  async function connect() {
+  async function connect(extraHeaders = {}) {
     const client = createClient(url, {
+      path: '/api/socket',
+      addTrailingSlash: false,
       transports: ['websocket'],
       reconnection: false,
+      extraHeaders,
     });
     clients.add(client);
 
@@ -236,5 +239,10 @@ describe('chat, presence, and typing', () => {
 
     const expired = waitForEvent(receiver, 'typingUpdate', 4000);
     assert.equal((await expired).isTyping, false);
+  });
+
+  it('only accepts browsers on the chat page', async () => {
+    await connect({ origin: 'http://localhost:3000' });
+    await assert.rejects(connect({ origin: 'https://elsewhere.example' }));
   });
 });

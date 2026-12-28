@@ -7,8 +7,15 @@ export function resolveSocketUrl(configuredUrl, isDevelopment) {
 
 const socketUrl = resolveSocketUrl(import.meta.env.VITE_SOCKET_URL, import.meta.env.DEV);
 
-const wakeUpMs = 90_000;
-const wakingMessage = 'Waking up the chat server. This can take about a minute.';
+// An open connection uses up the free hosting allowance, so quiet or hidden pages let go of it.
+const idleMs = 10 * 60_000;
+const hiddenMs = 2 * 60_000;
+
+/** Add the server's messages to those already shown. A restarted server may have forgotten some. */
+export function mergeMessages(current, incoming) {
+  const byId = new Map([...current, ...incoming].map((message) => [message.id, message]));
+  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
 
 function formatTime(value) {
   const date = new Date(value);
@@ -34,11 +41,6 @@ export default function ChatPage() {
   const typingTimerRef = useRef(null);
   const lastSentRef = useRef('');
 
-  // Free hosts put an idle server to sleep; start waking it while the visitor types a name.
-  useEffect(() => {
-    if (socketUrl) fetch(`${socketUrl}/api/health`).catch(() => {});
-  }, []);
-
   useEffect(() => {
     if (!displayName) return undefined;
 
@@ -48,38 +50,49 @@ export default function ChatPage() {
       return undefined;
     }
 
-    const socket = io(socketUrl, { autoConnect: false });
+    const socket = io(socketUrl, {
+      autoConnect: false,
+      path: '/api/socket',
+      addTrailingSlash: false,
+      transports: ['websocket'],
+    });
     socketRef.current = socket;
-    const startedAt = Date.now();
-    let hasConnected = false;
+    let paused = false;
+    let idleTimer;
     setConnectionState('connecting');
     setError('');
-    const wakingTimer = setTimeout(() => {
-      if (!hasConnected) setError(wakingMessage);
-    }, 4000);
 
     const handleConnect = () => {
-      hasConnected = true;
       setConnectionState('connected');
       setError('');
       socket.emit('joinChat', { displayName });
     };
     const handleDisconnect = () => {
-      setConnectionState('disconnected');
-      setOnlineUsers([]);
+      // Socket.IO reconnects by itself. The host also closes every connection after a few minutes.
+      setConnectionState(paused ? 'paused' : 'connecting');
       setTypingUsers([]);
+      if (paused) setOnlineUsers([]);
+    };
+    const pause = () => {
+      paused = true;
+      socket.disconnect();
+      setConnectionState('paused');
+    };
+    const stayActive = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(pause, document.hidden ? hiddenMs : idleMs);
+      if (paused && !document.hidden) {
+        paused = false;
+        setConnectionState('connecting');
+        socket.connect();
+      }
     };
     const handleConnectError = () => {
-      // Socket.IO keeps retrying, so a sleeping server is not an error yet.
-      if (!hasConnected && Date.now() - startedAt < wakeUpMs) {
-        setError(wakingMessage);
-        return;
-      }
       setConnectionState('error');
       setError('Could not connect to chat. Check that the server is running.');
     };
     const handleHistory = (history) => {
-      setMessages(Array.isArray(history) ? history : []);
+      if (Array.isArray(history)) setMessages((current) => mergeMessages(current, history));
     };
     const handleOnlineUsers = (users) => {
       setOnlineUsers(Array.isArray(users) ? users : []);
@@ -98,11 +111,8 @@ export default function ChatPage() {
       });
     };
     const handleNewMessage = (message) => {
-      setMessages((current) => (
-        current.some((item) => item.id === message.id)
-          ? current
-          : [...current, message]
-      ));
+      stayActive();
+      setMessages((current) => mergeMessages(current, [message]));
     };
     const handleChatError = (payload) => {
       setError(payload?.error || 'The message could not be sent.');
@@ -122,8 +132,13 @@ export default function ChatPage() {
     socket.on('chatError', handleChatError);
     socket.connect();
 
+    const activity = ['pointerdown', 'keydown', 'visibilitychange'];
+    activity.forEach((name) => document.addEventListener(name, stayActive));
+    stayActive();
+
     return () => {
-      clearTimeout(wakingTimer);
+      clearTimeout(idleTimer);
+      activity.forEach((name) => document.removeEventListener(name, stayActive));
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
       socket.off('connect_error', handleConnectError);
@@ -244,6 +259,7 @@ export default function ChatPage() {
     connecting: 'Connecting',
     connected: 'Connected',
     disconnected: 'Disconnected',
+    paused: 'Paused. Tap to rejoin',
     error: 'Connection issue',
   }[connectionState];
 

@@ -6,18 +6,24 @@ const http = require('http');
 const cors = require('cors');
 const { Server } = require('socket.io');
 
+// One exact address, without Socket.IO's usual trailing slash, so it also works as a Vercel function.
+const socketPath = '/api/socket';
 const chatRoom = 'shared-chat';
 const maxChatHistory = 100;
 const maxMessagesPerWindow = 5;
 const messageWindowMs = 10_000;
 
-function createChatServer() {
+function createChatServer({ clientUrl = process.env.CLIENT_URL || 'http://localhost:3000' } = {}) {
   const app = express();
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {
-    cors: {
-      origin: process.env.CLIENT_URL || 'http://localhost:3000',
-      methods: ['GET', 'POST'],
+    path: socketPath,
+    addTrailingSlash: false,
+    cors: { origin: clientUrl, methods: ['GET', 'POST'] },
+    // Browsers don't apply CORS to WebSockets, so other sites are turned away here.
+    allowRequest: (req, callback) => {
+      const { origin } = req.headers;
+      callback(null, !origin || origin === clientUrl);
     },
   });
   const chatHistory = [];
@@ -60,9 +66,7 @@ function createChatServer() {
     }
   }
 
-  app.use(cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
-  }));
+  app.use(cors({ origin: clientUrl }));
   app.use(express.json());
 
   app.get('/api/health', (req, res) => {
